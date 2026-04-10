@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KINGJARL Field Service Bot</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: Arial, sans-serif; background: #f0f4f8; min-height: 100vh; display: flex; flex-direction: column; align-items: center; padding: 20px; }
+
+  #app { width: 100%; max-width: 860px; background: #fff; border-radius: 12px; box-shadow: 0 2px 16px rgba(0,0,0,0.10); overflow: hidden; display: flex; flex-direction: column; min-height: 90vh; }
+
+  /* Header */
+  #hdr { background: #1e5799; padding: 14px 20px; display: flex; align-items: center; justify-content: space-between; }
+  .hdr-left { display: flex; align-items: center; gap: 12px; }
+  .kj-logo { font-size: 20px; font-weight: 900; color: #1e5799; background: #fff; border: 2px solid #fff; padding: 4px 10px; border-radius: 4px; line-height: 1; }
+  .hdr-titles { color: #fff; }
+  .hdr-titles h1 { font-size: 15px; font-weight: 700; }
+  .hdr-titles p { font-size: 11px; opacity: 0.8; margin-top: 2px; }
+  .eh-badge { background: #fff; color: #1e5799; font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 4px; white-space: nowrap; }
+
+  /* Engineer bar */
+  #eng-bar { background: #eef3f9; border-bottom: 1px solid #d0dce8; padding: 8px 16px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  #eng-bar label { font-size: 12px; color: #555; font-weight: 600; white-space: nowrap; }
+  .bar-inp { border: 1px solid #c0ccd8; border-radius: 6px; padding: 5px 10px; font-size: 12px; background: #fff; color: #222; }
+  .bar-inp:focus { outline: none; border-color: #1e5799; }
+
+  /* Messages */
+  #msgs { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; background: #f7f9fb; }
+  .msg { display: flex; gap: 8px; align-items: flex-start; }
+  .msg.user { flex-direction: row-reverse; }
+  .bubble { max-width: 78%; padding: 10px 14px; border-radius: 12px; font-size: 13px; line-height: 1.65; white-space: pre-wrap; word-break: break-word; }
+  .msg.bot .bubble { background: #fff; color: #222; border: 1px solid #e0e8f0; border-bottom-left-radius: 3px; }
+  .msg.user .bubble { background: #1e5799; color: #fff; border-bottom-right-radius: 3px; }
+  .mav { width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700; flex-shrink: 0; }
+  .bot-av { background: #eef3f9; color: #1e5799; border: 1px solid #c0ccd8; }
+  .usr-av { background: #1e5799; color: #fff; }
+  .img-row { margin-top: 8px; display: flex; gap: 6px; flex-wrap: wrap; }
+  .img-row img { width: 72px; height: 72px; object-fit: cover; border-radius: 6px; border: 1px solid #ddd; }
+
+  /* Toolbar */
+  #toolbar { border-top: 1px solid #e0e8f0; border-bottom: 1px solid #e0e8f0; padding: 8px 12px; background: #eef3f9; display: flex; gap: 6px; flex-wrap: wrap; }
+  .tb { border: 1px solid #c0ccd8; border-radius: 6px; padding: 4px 10px; font-size: 11px; background: #fff; color: #444; cursor: pointer; font-family: Arial, sans-serif; }
+  .tb:hover { background: #d8e8f5; border-color: #1e5799; color: #1e5799; }
+
+  /* Input */
+  #inp-area { padding: 10px 12px; display: flex; gap: 8px; align-items: flex-end; background: #fff; border-top: 1px solid #e0e8f0; }
+  #ta { flex: 1; border: 1px solid #c0ccd8; border-radius: 8px; padding: 8px 12px; font-size: 13px; resize: none; min-height: 40px; max-height: 100px; font-family: Arial, sans-serif; color: #222; background: #fff; }
+  #ta:focus { outline: none; border-color: #1e5799; }
+  #img-inp { display: none; }
+  .cam-btn { border: 1px solid #c0ccd8; border-radius: 8px; padding: 8px 10px; font-size: 18px; background: #fff; cursor: pointer; line-height: 1; }
+  .cam-btn:hover { background: #eef3f9; }
+  .rpt-btn { border: none; border-radius: 8px; padding: 8px 14px; font-size: 12px; font-weight: 700; background: #1e5799; color: #fff; cursor: pointer; white-space: nowrap; font-family: Arial, sans-serif; }
+  .rpt-btn:hover { background: #174a80; }
+  .snd-btn { border: 1px solid #c0ccd8; border-radius: 8px; padding: 8px 14px; font-size: 12px; background: #fff; color: #333; cursor: pointer; font-family: Arial, sans-serif; }
+  .snd-btn:hover { background: #eef3f9; }
+
+  /* Typing dots */
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: #888; animation: bl 1s infinite; display: inline-block; margin: 0 2px; }
+  .dot:nth-child(2) { animation-delay: .2s; }
+  .dot:nth-child(3) { animation-delay: .4s; }
+  @keyframes bl { 0%,80%,100% { opacity:.2; } 40% { opacity:1; } }
+
+  /* API key notice */
+  #api-notice { background: #fff8e1; border: 1px solid #ffe082; border-radius: 8px; padding: 12px 16px; margin: 12px 16px; font-size: 12px; color: #555; }
+  #api-notice strong { color: #b8860b; }
+  #api-key-area { display: flex; gap: 8px; margin-top: 8px; align-items: center; }
+  #api-key-inp { flex: 1; border: 1px solid #ccc; border-radius: 6px; padding: 6px 10px; font-size: 12px; font-family: monospace; }
+  #api-key-btn { border: none; border-radius: 6px; padding: 6px 14px; font-size: 12px; background: #1e5799; color: #fff; cursor: pointer; white-space: nowrap; }
+</style>
+</head>
+<body>
+
+<div id="app">
+  <div id="hdr">
+    <div class="hdr-left">
+      <div class="kj-logo">KJ</div>
+      <div class="hdr-titles">
+        <h1>KINGJARL Field Service Bot</h1>
+        <p>Technical Management Report — AI 輔助填報系統</p>
+      </div>
+    </div>
+    <div class="eh-badge">Endress+Hauser Partner</div>
+  </div>
+
+  <div id="eng-bar">
+    <label>KJ Engineer:</label>
+    <input class="bar-inp" id="eng" placeholder="姓名 Name" style="width:130px">
+    <label>KJ Order #:</label>
+    <input class="bar-inp" id="kj-order" placeholder="訂單號碼" style="width:120px">
+    <label>Customer PO:</label>
+    <input class="bar-inp" id="cust-po" placeholder="PO number" style="width:120px">
+  </div>
+
+  <div id="api-notice">
+    <strong>⚙️ 首次使用設定：</strong>請輸入 Anthropic API Key 以啟用 AI 功能（Key 僅儲存於瀏覽器本機，不會上傳）
+    <div id="api-key-area">
+      <input id="api-key-inp" type="password" placeholder="sk-ant-api03-..." />
+      <button id="api-key-btn" onclick="saveApiKey()">儲存並啟用</button>
+    </div>
+  </div>
+
+  <div id="msgs"></div>
+
+  <div id="toolbar">
+    <button class="tb" onclick="hint('【Sold-to-party】\n客戶名稱（Customer Nr.）：\n客戶聯絡人（Customer）：\n地址（Address）：')">Sold-to</button>
+    <button class="tb" onclick="hint('【Ship-to-party】\n出貨客戶名稱：\n聯絡人：\n地址：')">Ship-to</button>
+    <button class="tb" onclick="hint('【Contact】\n聯絡人：\n電話：\nEmail：')">Contact</button>
+    <button class="tb" onclick="hint('【Reason of visit】\n拜訪原因：\n計畫日期（Planned date）：')">Visit</button>
+    <button class="tb" onclick="hint('【Working Times】\n日期：        時間：        活動內容：        備注：\n日期：        時間：        活動內容：        備注：\n日期：        時間：        活動內容：        備注：')">Working Times</button>
+    <button class="tb" onclick="hint('【Device list】\n儀表位置（Instrument location）：\n訂購碼（Order code）：\nTag name：\n序號（Serial number）：')">Device</button>
+    <button class="tb" onclick="hint('【Instrument as Found】\n儀表現況：')">As Found</button>
+    <button class="tb" onclick="hint('【Causes】\n故障原因：')">Causes</button>
+    <button class="tb" onclick="hint('【Actions】\n處理步驟：\n1. \n2. \n3. ')">Actions</button>
+    <button class="tb" onclick="hint('【As left / Follow up actions】\n完成狀態與後續追蹤：')">As left</button>
+  </div>
+
+  <div id="inp-area">
+    <label class="cam-btn" for="img-inp" title="上傳照片">📷</label>
+    <input id="img-inp" type="file" accept="image/*" multiple onchange="handleImgs(this)">
+    <textarea id="ta" placeholder="輸入維修資訊，或點上方快速鍵插入模板...&#10;（Enter 送出，Shift+Enter 換行）" rows="1"
+      onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();send()}"></textarea>
+    <button class="rpt-btn" onclick="genReport()">產出報告 ↗</button>
+    <button class="snd-btn" onclick="send()">送出</button>
+  </div>
+</div>
+
+<script>
+const API = "https://api.anthropic.com/v1/messages";
+let conv = [];
+let imgs = [];
+let apiKey = localStorage.getItem("kj_api_key") || "";
+
+// Init
+if (apiKey) {
+  document.getElementById("api-notice").style.display = "none";
+  appendMsg("bot", "你好！我是 KINGJARL 現場服務助手。\n\n請先在上方填入工程師姓名、KJ 訂單號與 Customer PO，然後依序輸入維修資訊。點工具列的快速鍵可插入欄位模板。\n\n完成後點「產出報告 ↗」即可下載符合公司格式的 Service Report。");
+} else {
+  appendMsg("bot", "請先在上方輸入 Anthropic API Key 以啟用 AI 功能。\n\n取得方式：前往 https://console.anthropic.com → API Keys → Create Key");
+}
+
+function saveApiKey() {
+  const k = document.getElementById("api-key-inp").value.trim();
+  if (!k.startsWith("sk-")) { alert("請輸入正確的 API Key（以 sk- 開頭）"); return; }
+  apiKey = k;
+  localStorage.setItem("kj_api_key", k);
+  document.getElementById("api-notice").style.display = "none";
+  appendMsg("bot", "✅ API Key 已儲存！\n\n你好！我是 KINGJARL 現場服務助手。請先在上方填入工程師姓名、KJ 訂單號與 Customer PO，然後依序輸入維修資訊。點工具列的快速鍵可插入欄位模板。\n\n完成後點「產出報告 ↗」即可下載符合公司格式的 Service Report。");
+}
+
+function hint(t) { const ta = document.getElementById("ta"); ta.value = t; ta.focus(); }
+
+function handleImgs(inp) {
+  Array.from(inp.files).forEach(f => {
+    const r = new FileReader();
+    r.onload = e => imgs.push({ name: f.name, src: e.target.result, b64: e.target.result.split(",")[1], type: f.type });
+    r.readAsDataURL(f);
+  });
+}
+
+function appendMsg(role, text, images = []) {
+  const el = document.createElement("div");
+  el.className = "msg " + (role === "user" ? "user" : "bot");
+  const av = document.createElement("div");
+  av.className = "mav " + (role === "user" ? "usr-av" : "bot-av");
+  av.textContent = role === "user" ? "你" : "AI";
+  const bubble = document.createElement("div");
+  bubble.className = "bubble";
+  bubble.textContent = text;
+  if (images.length) {
+    const row = document.createElement("div");
+    row.className = "img-row";
+    images.forEach(img => { const i = document.createElement("img"); i.src = img.src; row.appendChild(i); });
+    bubble.appendChild(row);
+  }
+  el.appendChild(av); el.appendChild(bubble);
+  document.getElementById("msgs").appendChild(el);
+  document.getElementById("msgs").scrollTop = 99999;
+  return el;
+}
+
+function appendTyping() {
+  const el = document.createElement("div");
+  el.className = "msg bot";
+  el.innerHTML = `<div class="mav bot-av">AI</div><div class="bubble"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>`;
+  document.getElementById("msgs").appendChild(el);
+  document.getElementById("msgs").scrollTop = 99999;
+  return el;
+}
+
+async function send() {
+  if (!apiKey) { alert("請先設定 API Key"); return; }
+  const ta = document.getElementById("ta");
+  const txt = ta.value.trim();
+  if (!txt && imgs.length === 0) return;
+  const userContent = [];
+  if (txt) userContent.push({ type: "text", text: txt });
+  imgs.forEach(img => userContent.push({ type: "image", source: { type: "base64", media_type: img.type, data: img.b64 } }));
+  appendMsg("user", txt, imgs.slice());
+  conv.push({ role: "user", content: userContent.length === 1 && userContent[0].type === "text" ? txt : userContent });
+  ta.value = ""; imgs = []; document.getElementById("img-inp").value = "";
+  const typing = appendTyping();
+  try {
+    const res = await fetch(API, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-api-key": apiKey, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" },
+      body: JSON.stringify({
+        model: "claude-sonnet-4-20250514", max_tokens: 1000,
+        system: `你是 KINGJARL 公司的現場維修助手，協助工程師填寫 Technical Management Report（Service Report）。用繁體中文簡短回應。
+報告格式包含：KJ訂單號、Customer PO、KINGJARL工程師、Sold-to-party（客戶Nr.、客戶名、地址）、Ship-to-party（同上）、Contact person/Telephone/Email、Reason of visit、Planned date、Working Times（日期/時間/活動/備注）、Device list（Instrument location/Order code/Tag name/Serial number）、Instrument as Found、Causes、Actions、As left/Follow up actions。
+每次確認收到的資訊，並友善提示還缺少哪些欄位。`,
+        messages: conv
+      })
+    });
+    const data = await res.json();
+    const reply = data.content.map(b => b.text || "").join("");
+    typing.remove(); appendMsg("bot", reply);
+    conv.push({ role: "assistant", content: reply });
+  } catch (e) { typing.remove(); appendMsg("bot", "連線錯誤，請確認 API Key 是否正確或網路狀態。"); }
+}
+
+async function genReport() {
+  if (!apiKey) { alert("請先設定 API Key"); return; }
+  const eng = document.getElementById("eng").value || "";
+  const kjOrder = document.getElementById("kj-order").value || "";
+  const custPO = document.getElementById("cust-po").value || "";
+  const history = conv.map(m => typeof m.content === "string" ? m.content : m.content.filter(b => b.type === "text").map(b => b.text).join(" ")).join("\n");
+  if (!history.trim()) { appendMsg("bot", "請先輸入維修資訊再產出報告。"); return; }
+  const typing = appendTyping();
+  try {
+    const res = await fetch(API, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-api-key": apiKey, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" },
+      body: JSON.stringify({
+        model: "claude-sonnet-4-20250514", max_tokens: 1000,
+        system: `根據對話輸出嚴格JSON，不含任何說明文字或markdown符號。格式：
+{"r":{"kjOrder":"","custPO":"","engineer":"","plannedDate":"","reasonOfVisit":"","soldTo":{"custNr":"","customer":"","address":""},"shipTo":{"custNr":"","customer":"","address":""},"contact":{"person":"","tel":"","email":""},"workingTimes":[{"date":"","time":"","activity":"","note":""}],"devices":[{"location":"","orderCode":"","tagName":"","serialNo":""}],"asFound":"","causes":"","actions":"","asLeft":""}}`,
+        messages: [{ role: "user", content: `工程師:${eng}, KJ Order:${kjOrder}, Customer PO:${custPO}\n\n對話記錄:\n${history}\n\n請輸出JSON。` }]
+      })
+    });
+    const data = await res.json();
+    const raw = data.content.map(b => b.text || "").join("");
+    typing.remove();
+    let parsed;
+    try { parsed = JSON.parse(raw.replace(/```json|```/g, "").trim()); }
+    catch (e) { appendMsg("bot", "解析錯誤，請提供更多資訊後重試。"); return; }
+    buildAndDownload(parsed.r, eng, kjOrder, custPO);
+  } catch (e) { typing.remove(); appendMsg("bot", "產出失敗，請重試。"); }
+}
+
+function buildAndDownload(r, engOverride, kjOverride, poOverride) {
+  const eng = engOverride || r.engineer || "";
+  const kjO = kjOverride || r.kjOrder || "";
+  const po = poOverride || r.custPO || "";
+  const today = new Date().toLocaleDateString("zh-TW");
+  const wt = (r.workingTimes || []).map(w =>
+    `<tr><td>${w.date||""}</td><td>${w.time||""}</td><td>${w.activity||""}</td><td>${w.note||""}</td></tr>`
+  ).join("") || `<tr><td>${today}</td><td></td><td></td><td></td></tr>`;
+  const dev = (r.devices || []).map(d =>
+    `<tr><td>${d.location||""}</td><td>${d.orderCode||""}</td><td>${d.tagName||""}</td><td>${d.serialNo||""}</td></tr>`
+  ).join("") || `<tr><td></td><td></td><td></td><td></td></tr>`;
+
+  const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Service Report - ${kjO}</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:Arial,sans-serif;font-size:11px;color:#000;background:#fff}
+.page{width:210mm;min-height:297mm;padding:14mm 15mm 12mm;margin:0 auto;position:relative}
+@media print{body{margin:0}.page{margin:0;padding:14mm 15mm 12mm}.no-print{display:none!important}.page-break{page-break-before:always}}
+.hdr{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:6px}
+.hdr-mid{text-align:center;flex:1;padding:0 10px}
+.hdr-title{font-size:15px;font-weight:700;color:#1e5799}
+.hdr-sub{font-size:12px;font-weight:700;color:#1e5799}
+.kj-block{display:flex;align-items:flex-start;gap:10px}
+.kj-logo{font-size:18px;font-weight:900;color:#1e5799;border:2px solid #1e5799;padding:4px 8px;border-radius:3px;line-height:1}
+.kj-info{font-size:9px;color:#333;line-height:1.6}
+.kj-info a{color:#1e5799}
+.kj-name{font-weight:700;font-size:11px}
+.eh-block{text-align:right}
+.eh-logo{font-size:13px;font-weight:700;color:#1e5799;border:2px solid #1e5799;padding:3px 8px;display:inline-block}
+.eh-tag{font-size:8px;color:#555;margin-top:2px}
+.divider{border-bottom:2px solid #1e5799;margin:6px 0 10px}
+h1{font-size:20px;font-weight:700;color:#1e5799;margin-bottom:10px}
+.info-grid{display:grid;grid-template-columns:140px 1fr;gap:2px 8px;font-size:10px;margin-bottom:8px}
+.lbl{font-weight:700}
+.parties{display:grid;grid-template-columns:1fr 1fr;gap:0 20px;margin:10px 0}
+.party-title{font-size:12px;font-weight:700;color:#1e5799;margin-bottom:4px;padding-bottom:2px;border-bottom:1px solid #1e5799}
+.party-grid{display:grid;grid-template-columns:75px 1fr;gap:2px 6px;font-size:10px}
+.contact-bar{border-top:1px solid #aaa;border-bottom:1px solid #aaa;padding:6px 0;margin:8px 0}
+.sect{font-size:12px;font-weight:700;color:#1e5799;margin:10px 0 4px}
+table{width:100%;border-collapse:collapse;font-size:10px}
+th{background:#ccddf0;font-weight:700;padding:5px 8px;text-align:left;border:1px solid #aaa}
+td{padding:5px 8px;border:1px solid #aaa;vertical-align:top}
+.ft{width:100%;border-collapse:collapse;margin-top:8px}
+.ft td{border:1px solid #aaa;padding:8px 10px;vertical-align:top}
+.ft .fl{font-weight:700;width:155px;background:#f0f4f8;white-space:nowrap}
+.ft .fc{min-height:65px}
+.sig-row{display:flex;justify-content:space-between;margin-top:20px;font-size:10px;font-weight:700}
+.sig-box{text-align:center;width:200px}
+.sig-line{border-top:1px solid #000;margin-top:35px;padding-top:4px}
+.footer{position:absolute;bottom:8mm;left:15mm;right:15mm;font-size:8px;color:#888;display:flex;justify-content:space-between;border-top:1px solid #ddd;padding-top:4px}
+.print-btn{position:fixed;bottom:24px;right:24px;background:#1e5799;color:#fff;border:none;border-radius:8px;padding:12px 22px;font-size:14px;font-weight:700;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,0.2)}
+.print-btn:hover{background:#174a80}
+</style></head><body>
+
+<button class="print-btn no-print" onclick="window.print()">🖨 列印 / 存 PDF</button>
+
+<div class="page">
+<div class="hdr">
+  <div class="kj-block">
+    <div class="kj-logo">KJ</div>
+    <div>
+      <div class="kj-name">KINGJARL COPORATION</div>
+      <div class="kj-info">16F.-B5, No. 238, Shizheng N. 2nd Rd., Xitun Dist., Taichung City, Taiwan(ROC)<br><a href="https://www.kingjarl.com.tw/">https://www.kingjarl.com.tw/</a></div>
+    </div>
+  </div>
+  <div class="hdr-mid"><div class="hdr-title">Technical Management Report</div></div>
+  <div class="eh-block">
+    <div class="eh-logo">Endress+Hauser</div>
+    <div class="eh-tag">People for Process Automation</div>
+  </div>
+</div>
+<div class="divider"></div>
+<h1>Service Report</h1>
+<div class="info-grid">
+  <span class="lbl">KJ Order number:</span><span>${kjO}</span>
+  <span class="lbl">Customer PO number:</span><span>${po}</span>
+  <span class="lbl">KINGJARL Engineer:</span><span>${eng}</span>
+</div>
+<div class="parties">
+  <div>
+    <div class="party-title">Sold-to-party</div>
+    <div class="party-grid">
+      <span class="lbl">Customer Nr.:</span><span>${r.soldTo?.custNr||""}</span>
+      <span class="lbl">Customer:</span><span>${r.soldTo?.customer||""}</span>
+      <span class="lbl">Address:</span><span>${r.soldTo?.address||""}</span>
+    </div>
+  </div>
+  <div>
+    <div class="party-title">Ship-to-party</div>
+    <div class="party-grid">
+      <span class="lbl">Customer Nr.:</span><span>${r.shipTo?.custNr||""}</span>
+      <span class="lbl">Customer:</span><span>${r.shipTo?.customer||""}</span>
+      <span class="lbl">Address:</span><span>${r.shipTo?.address||""}</span>
+    </div>
+  </div>
+</div>
+<div class="contact-bar">
+  <div class="info-grid" style="margin:0">
+    <span class="lbl">Contact person:</span><span>${r.contact?.person||""}</span>
+    <span class="lbl">Telephone:</span><span>${r.contact?.tel||""}</span>
+    <span class="lbl">Email:</span><span>${r.contact?.email||""}</span>
+  </div>
+</div>
+<div class="info-grid">
+  <span class="lbl">Reason of visit:</span><span>${r.reasonOfVisit||""}</span>
+  <span class="lbl">Planned date:</span><span>${r.plannedDate||today}</span>
+</div>
+<div class="sect">Working Times</div>
+<table><thead><tr><th>Date</th><th>Time</th><th>Activity</th><th>Note</th></tr></thead><tbody>${wt}</tbody></table>
+<div class="sect">Device list</div>
+<table><thead><tr><th>Instrument location</th><th>Order code</th><th>Tag name</th><th>Serial number</th></tr></thead><tbody>${dev}</tbody></table>
+<div class="footer"><span>KINGJARL COPORATION — Confidential</span><span>Page 1 of 2</span></div>
+</div>
+
+<div class="page page-break">
+<div class="hdr">
+  <div class="kj-block">
+    <div class="kj-logo">KJ</div>
+    <div>
+      <div class="kj-name">KINGJARL COPORATION</div>
+      <div class="kj-info">16F.-B5, No. 238, Shizheng N. 2nd Rd., Xitun Dist., Taichung City, Taiwan(ROC)<br><a href="https://www.kingjarl.com.tw/">https://www.kingjarl.com.tw/</a></div>
+    </div>
+  </div>
+  <div class="hdr-mid"><div class="hdr-sub">Engineering Management</div></div>
+  <div class="eh-block">
+    <div class="eh-logo">Endress+Hauser</div>
+    <div class="eh-tag">People for Process Automation</div>
+  </div>
+</div>
+<div class="divider"></div>
+<table class="ft">
+  <tr><td class="fl">Instrument as Found:</td><td class="fc" style="min-height:80px">${(r.asFound||"").replace(/\n/g,"<br>")}</td></tr>
+  <tr><td class="fl">Causes:</td><td class="fc" style="min-height:70px">${(r.causes||"").replace(/\n/g,"<br>")}</td></tr>
+  <tr><td class="fl">Actions:</td><td class="fc" style="min-height:100px">${(r.actions||"").replace(/\n/g,"<br>")}</td></tr>
+  <tr><td class="fl">As left / Follow up actions:</td><td class="fc" style="min-height:90px">${(r.asLeft||"").replace(/\n/g,"<br>")}</td></tr>
+</table>
+<div class="sig-row">
+  <div class="sig-box"><div>Signature of customer:</div><div class="sig-line"></div></div>
+  <div class="sig-box"><div>KINGJARL Engineer:</div><div class="sig-line">${eng}</div></div>
+</div>
+<div class="footer"><span>KINGJARL COPORATION — Confidential</span><span>Page 2 of 2</span></div>
+</div>
+
+</body></html>`;
+
+  const blob = new Blob([html], { type: "text/html" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a"); a.href = url; a.download = `KJ_ServiceReport_${kjO || Date.now()}.html`; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+
+  appendMsg("bot", `✅ 報告已下載！\n\n檔名：KJ_ServiceReport_${kjO || "report"}.html\n\n開啟檔案後點右下角「列印 / 存 PDF」按鈕，\n選擇「另存為 PDF」即完成。\n\n建議將 PDF 上傳到 SharePoint 文件庫存檔。`);
+}
+</script>
+</body>
+</html>
